@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SyndeyQuest — Explore Iconic Sydney</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --card: #12121a;
+      --accent: #ff6b35;
+      --teal: #00d4aa;
+      --gold: #ffd700;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --border: #1e1e2e;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+
+    .logo span { color: var(--teal); }
+
+    .stats-bar {
+      display: flex;
+      gap: 24px;
+      font-size: 14px;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+
+    #map {
+      flex: 1;
+      min-height: 400px;
+      z-index: 1;
+    }
+
+    .bottom-panel {
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 16px 20px;
+      max-height: 45vh;
+      overflow-y: auto;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .spots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .spot-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .spot-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .spot-card.visited { border-color: var(--teal); }
+    .spot-card.visited::after {
+      content: '✓';
+      position: absolute;
+      top: 10px; right: 12px;
+      color: var(--teal);
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .spot-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .spot-area { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .spot-distance { font-size: 12px; color: var(--accent); font-weight: 600; }
+
+    .badge-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      background: #1a1a2e;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .badge.earned {
+      background: rgba(0, 212, 170, 0.15);
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
+    .prox-badge {
+      background: rgba(255, 107, 53, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .checkin-banner {
+      display: none;
+      background: linear-gradient(135deg, var(--accent), #ff3d00);
+      color: white;
+      padding: 14px 20px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      text-align: center;
+      animation: pop 0.3s ease;
+    }
+
+    .checkin-banner.show { display: block; }
+    .checkin-banner:hover { opacity: 0.9; }
+
+    @keyframes pop {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--teal);
+      color: #000;
+      padding: 16px 32px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 18px;
+      display: none;
+      z-index: 999;
+      animation: toast-anim 1.5s ease forwards;
+    }
+
+    @keyframes toast-anim {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+      20% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+      30% { transform: translate(-50%, -50%) scale(1); }
+      80% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -70%); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .legend span::before {
+      content: '●';
+      margin-right: 4px;
+      font-size: 10px;
+    }
+
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .difficulty-filter {
+      display: flex;
+      gap: 6px;
+    }
+
+    .diff-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .diff-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .achievement-popup {
+      display: none;
+      position: fixed;
+      top: 80px;
+      right: 20px;
+      background: var(--card);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      padding: 16px 20px;
+      max-width: 260px;
+      z-index: 200;
+      animation: slide-in 0.4s ease;
+    }
+
+    .achievement-popup.show { display: block; }
+
+    @keyframes slide-in {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .ach-title { color: var(--gold); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .ach-desc { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Syndey<span>Quest</span> 🏙️</div>
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-val" id="score">0</div>
+      <div class="stat-label">Score</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="visited-count">0</div>
+      <div class="stat-label">Spots</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="streak">0</div>
+      <div class="stat-label">Streak</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="nearest-dist">—</div>
+      <div class="stat-label">Nearest</div>
+    </div>
+  </div>
+</header>
+
+<div id="map"></div>
+
+<div class="bottom-panel">
+  <div class="checkin-banner" id="checkin-banner" onclick="doCheckin()">
+    🎯 You're at a spot! Tap to Check In
+  </div>
+
+  <div class="controls-row">
+    <div class="panel-title">Iconic Sydney Spots</div>
+    <div class="difficulty-filter">
+      <button class="diff-btn active" onclick="setFilter('all', this)">All</button>
+      <button class="diff-btn" onclick="setFilter('free', this)">Free</button>
+      <button class="diff-btn" onclick="setFilter('beach', this)">Beach</button>
+      <button class="diff-btn" onclick="setFilter('city', this)">City</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" onclick="centerOnMe()">📍 My Location</button>
+    <button class="btn btn-outline" onclick="showAllMarkers()">Show All Spots</button>
+  </div>
+
+  <div class="legend">
+    <span style="color:#ff6b35">● Unvisited</span>
+    <span style="color:#00d4aa">● Visited</span>
+    <span style="color:#ffd700">● Nearby!</span>
+  </div>
+
+  <div class="spots-grid" id="spots-grid"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="achievement-popup" id="ach-popup">
+  <div class="ach-title" id="ach-title"></div>
+  <div class="ach-desc" id="ach-desc"></div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const SPOTS = [
+  { id: 1, name: "Sydney Opera House", lat: -33.8568, lng: 151.2153, area: "Circular Quay", category: "city", points: 100, hint: "The sail-shaped icon of Australia", free: true },
+  { id: 2, name: "Sydney Harbour Bridge", lat: -33.8523, lng: 151.2108, area: "Milsons Point", category: "city", points: 100, hint: "The giant steel coat hanger", free: true },
+  { id: 3, name: "Bondi Beach", lat: -33.8908, lng: 151.2743, area: "Bondi", category: "beach", points: 80, hint: "World-famous golden sands", free: true },
+  { id: 4, name: "Manly Beach", lat: -33.7969, lng: 151.2830, area: "Manly", category: "beach", points: 80, hint: "The beach suburb across the harbour", free: true },
+  { id: 5, name: "The Rocks", lat: -33.8599, lng: 151.2090, area: "CBD", category: "city", points: 70, hint: "Where Sydney began — cobblestones & pubs", free: true },
+  { id: 6, name: "Darling Harbour", lat: -33.8746, lng: 151.2021, area: "Pyrmont", category: "city", points: 70, hint: "Waterfront entertainment precinct", free: true },
+  { id: 7, name: "Taronga Zoo", lat: -33.8435, lng: 151.1782, area: "Mosman", category: "city", points: 90, hint: "Animals with Harbour Bridge views", free: false },
+  { id: 8, name: "Mrs Macquarie's Chair", lat: -33.8577, lng: 151.2152, area: "Royal Botanic Garden", category: "city", points: 60, hint: "The best postcard view of the Opera House", free: true },
+  { id: 9, name: "Circular Quay", lat: -33.8615, lng: 151.2065, area: "CBD", category: "city", points: 50, hint: "Ferry hub with street performers", free: true },
+  { id: 10, name: "Luna Park", lat: -33.8481, lng: 151.1981, area: "Milsons Point", category: "city", points: 70, hint: "Vintage amusement park under the bridge", free: false },
+  { id: 11, name: "Coogee Beach", lat: -33.9186, lng: 151.2585, area: "Coogee", category: "beach", points: 75, hint: "Family-friendly beach with ocean pool", free: true },
+  { id: 12, name: "Bronte Beach", lat: -33.9054, lng: 151.2655, area: "Bronte", category: "beach", points: 75, hint: "Boho vibe, great coffee nearby", free: true },
+  { id: 13, name: "Art Gallery of NSW", lat: -33.8696, lng: 151.2693, area: "The Domain", category: "city", points: 60, hint: "Free art by the harbour", free: true },
+  { id: 14, name: "Royal Botanic Garden", lat: -33.8642, lng: 151.2166, area: "CBD", category: "city", points: 65, hint: "84 acres of greenery in the heart of the city", free: true },
+  { id: 15, name: "Centennial Park", lat: -33.8955, lng: 151.2315, area: "Paddington", category: "city", points: 55, hint: "Cycle, paddle, have a picnic", free: true },
+  { id: 16, name: "Watson's Bay", lat: -33.8427, lng: 151.2468, area: "Watsons Bay", category: "beach", points: 85, hint: "Fish & chips, harbour views, the Gap", free: true },
+  { id: 17, name: "Shark Beach", lat: -33.8397, lng: 151.2430, area: "Watsons Bay", category: "beach", points: 70, hint: "Net-protected swimming beach with views", free: true },
+  { id: 18, name: "Blue Mountains", lat: -33.7149, lng: 150.3116, area: "Katoomba", category: "city", points: 120, hint: "Three Sisters, valleys, and bush", free: true },
+  { id: 19, name: "La Perouse", lat: -33.9874, lng: 151.2308, area: "Kurnell", category: "beach", points: 80, hint: "Where Captain Cook landed, last suburb", free: true },
+  { id: 20, name: "Chinese Garden of Friendship", lat: -33.8839, lng: 151.2033, area: "Darling Harbour", category: "city", points: 55, hint: "Peaceful red & gold temple garden", free: false },
+  { id: 21, name: "Powerhouse Museum", lat: -33.8746, lng: 151.1981, area: "Ultimo", category: "city", points: 70, hint: "Sci-fi displays, industrial heritage", free: false },
+  { id: 22, name: "Sydney Tower Eye", lat: -33.8701, lng: 151.2077, area: "CBD", category: "city", points: 90, hint: "268m sky-high glass floor", free: false },
+  { id: 23, name: "Camp Cove", lat: -33.8408, lng: 151.2795, area: "Watsons Bay", category: "beach", points: 65, hint: "Hidden gem — clothes optional", free: true },
+  { id: 24, name: "Milk Beach", lat: -33.8381, lng: 151.2536, area: "Vaucluse", category: "beach", points: 65, hint: "Crisp views of the harbour bridge", free: true },
+  { id: 25, name: "Ballast Point", lat: -33.8565, lng: 151.2333, area: "Birchgrove", category: "city", points: 50, hint: "Secret harbour foreshore park", free: true },
+  { id: 26, name: "Snapper Rock", lat: -33.8897, lng: 151.2795, area: "Dee Why", category: "beach", points: 60, hint: "Northern beaches surfing point", free: true },
+  { id: 27, name: "Federation Cliff Walk", lat: -33.9015, lng: 151.2378, area: "Bondi to Rose Bay", category: "beach", points: 95, hint: "Coastal track with insane views", free: true },
+  { id: 28, name: "Kurnell", lat: -33.9984, lng: 151.1985, area: "Kurnell", category: "city", points: 80, hint: "Captain Cook's landing site, dunes & history", free: true },
+  { id: 29, name: "Cockatoo Island", lat: -33.8466, lng: 151.1747, area: "Harbour Islands", category: "city", points: 85, hint: "Historic convict settlement in the middle of the harbour", free: false },
+  { id: 30, name: "Georges Head", lat: -33.8388, lng: 151.2390, area: "Mosman", category: "city", points: 60, hint: "Military bunker, panoramic harbour views", free: true },
+];
+
+const NEAR_THRESHOLD_M = 80;
+const PROX_THRESHOLD_M = 400;
+
+let map, userMarker, watchId;
+let visitedSpots = new Set();
+let streak = parseInt(localStorage.getItem('sq_streak') || '0');
+let totalScore = parseInt(localStorage.getItem('sq_score') || '0');
+let currentFilter = 'all';
+let nearbySpotId = null;
+
+const markers = {};
+
+function init() {
+  map = L.map('map').setView([-33.8688, 151.2093], 13);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap © CARTO',
+    maxZoom: 19
+  }).addTo(map);
+
+  // Load saved visited spots
+  const saved = localStorage.getItem('sq_visited');
+  if (saved) visitedSpots = new Set(JSON.parse(saved));
+  totalScore = parseInt(localStorage.getItem('sq_score') || '0');
+  streak = parseInt(localStorage.getItem('sq_streak') || '0');
+
+  updateStats();
+  renderSpotsGrid();
+  addMarkers();
+
+  // Start geolocation
+  if (navigator.geolocation) {
+    watchId = navigator.geolocation.watchPosition(onGeoUpdate, onGeoError, {
+      enableHighAccuracy: true,
+      maximumAge: 10000,
+      timeout: 15000
+    });
+  }
+
+  // Show all spots on map
+  setTimeout(showAllMarkers, 500);
+}
+
+function addMarkers() {
+  SPOTS.forEach(spot => {
+    const color = visitedSpots.has(spot.id) ? '#00d4aa' : '#ff6b35';
+    const marker = L.circleMarker([spot.lat, spot.lng], {
+      radius: 10,
+      fillColor: color,
+      color: color,
+      weight: 2,
+      opacity: 0.9,
+      fillOpacity: 0.7
+    }).addTo(map);
+
+    marker.bindPopup(`<strong>${spot.name}</strong><br>${spot.hint}<br><em>${spot.area}</em>`);
+    markers[spot.id] = marker;
+  });
+}
+
+function updateMarkerColor(spotId, color) {
+  if (markers[spotId]) {
+    markers[spotId].setStyle({ fillColor: color, color: color });
+  }
+}
+
+function onGeoUpdate(pos) {
+  const lat = pos.coords.latitude;
+  const lng = pos.coords.longitude;
+
+  if (userMarker) {
+    userMarker.setLatLng([lat, lng]);
+  } else {
+    userMarker = L.circleMarker([lat, lng], {
+      radius: 8,
+      fillColor: '#4488ff',
+      color: '#ffffff',
+      weight: 3,
+      fillOpacity: 1
+    }).addTo(map).bindPopup('You are here 🧑‍💼');
+  }
+
+  // Check proximity to each spot
+  let nearestDist = Infinity;
+  let nearestId = null;
+  nearbySpotId = null;
+
+  SPOTS.forEach(spot => {
+    const d = haversine(lat, lng, spot.lat, spot.lng);
+    if (d < nearestDist) { nearestDist = d; nearestId = spot.id; }
+    if (d <= NEAR_THRESHOLD_M && !visitedSpots.has(spot.id)) {
+      nearbySpotId = spot.id;
+    }
+    // Update distance on card
+    const card = document.getElementById('card-' + spot.id);
+    if (card) {
+      const distEl = card.querySelector('.spot-distance');
+      if (distEl) {
+        distEl.textContent = d < 1000 ? `${Math.round(d)}m away` : `${(d/1000).toFixed(1)}km away`;
+        distEl.style.color = d <= PROX_THRESHOLD_M ? '#ffd700' : '#ff6b35';
+      }
+    }
+  });
+
+  // Update nearest stat
+  document.getElementById('nearest-dist').textContent = nearestDist < 1000
+    ? `${Math.round(nearestDist)}m`
+    : `${(nearestDist/1000).toFixed(1)}km`;
+
+  // Highlight nearest on map
+  if (nearestId && markers[nearestId]) {
+    map.panTo([SPOTS[nearestId-1].lat, SPOTS[nearestId-1].lng], { animate: true });
+  }
+
+  // Show/hide checkin banner
+  const banner = document.getElementById('checkin-banner');
+  if (nearbySpotId) {
+    const spot = SPOTS.find(s => s.id === nearbySpotId);
+    banner.textContent = `🎯 You're at ${spot.name}! Tap to Check In`;
+    banner.classList.add('show');
+  } else {
+    banner.classList.remove('show');
+  }
+
+  // Pulse nearby markers
+  SPOTS.forEach(spot => {
+    if (!markers[spot.id]) return;
+    const d = haversine(lat, lng, spot.lat, spot.lng);
+    if (d <= PROX_THRESHOLD_M && !visitedSpots.has(spot.id)) {
+      markers[spot.id].setStyle({ radius: 14, fillOpacity: 1 });
+    } else {
+      markers[spot.id].setStyle({ radius: 10, fillOpacity: 0.7 });
+    }
+  });
+}
+
+function onGeoError(err) {
+  console.warn('Geolocation error:', err.message);
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function doCheckin() {
+  if (!nearbySpotId) return;
+  const spot = SPOTS.find(s => s.id === nearbySpotId);
+  if (!spot || visitedSpots.has(spot.id)) return;
+
+  visitedSpots.add(spot.id);
+  totalScore += spot.points;
+  streak++;
+  localStorage.setItem('sq_visited', JSON.stringify([...visitedSpots]));
+  localStorage.setItem('sq_score', totalScore);
+  localStorage.setItem('sq_streak', streak);
+
+  updateStats();
+  renderSpotsGrid();
+  updateMarkerColor(spot.id, '#00d4aa');
+
+  showToast(`+${spot.points}pts — ${spot.name}! 🎉`);
+  checkAchievements(spot);
+  nearbySpotId = null;
+  document.getElementById('checkin-banner').classList.remove('show');
+}
+
+function updateStats() {
+  document.getElementById('score').textContent = totalScore;
+  document.getElementById('visited-count').textContent = visitedSpots.size;
+  document.getElementById('streak').textContent = streak;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 1600);
+}
+
+function renderSpotsGrid() {
+  const grid = document.getElementById('spots-grid');
+  grid.innerHTML = '';
+
+  const filtered = currentFilter === 'all' ? SPOTS : SPOTS.filter(s => s.category === currentFilter);
+
+  filtered.forEach(spot => {
+    const visited = visitedSpots.has(spot.id);
+    const card = document.createElement('div');
+    card.className = 'spot-card' + (visited ? ' visited' : '');
+    card.id = 'card-' + spot.id;
+    card.onclick = () => {
+      map.flyTo([spot.lat, spot.lng], 17, { animate: true });
+      if (markers[spot.id]) markers[spot.id].openPopup();
+    };
+
+    const catBadge = spot.free ? '🏖️ Free' : '🎟️ Paid';
+    const nearBadge = nearbySpotId === spot.id ? '📍 HERE!' : '';
+
+    card.innerHTML = `
+      <div class="spot-name">${spot.name}</div>
+      <div class="spot-area">${spot.area}</div>
+      <div class="spot-distance" style="color: var(--accent)">${spot.points}pts</div>
+      <div class="badge-list">
+        <span class="badge">${catBadge}</span>
+        <span class="badge ${visited ? 'earned' : ''}">${visited ? '✓ Visited' : spot.hint}</span>
+        ${nearBadge ? `<span class="badge prox-badge">${nearBadge}</span>` : ''}
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function setFilter(type, btn) {
+  currentFilter = type;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSpotsGrid();
+}
+
+function centerOnMe() {
+  if (userMarker) {
+    map.flyTo(userMarker.getLatLng(), 16, { animate: true });
+  } else {
+    showToast('Waiting for location...');
+  }
+}
+
+function showAllMarkers() {
+  const group = L.featureGroup(Object.values(markers));
+  map.fitBounds(group.getBounds().pad(0.1), { animate: true });
+}
+
+function checkAchievements(spot) {
+  let title = '', desc = '';
+
+  if (streak === 3) {
+    title = '🔥 Hot Streak!'; desc = '3 check-ins in a row';
+    showAchievement(title, desc);
+  } else if (streak === 10) {
+    title = '🚀 On Fire!'; desc = '10 check-ins in a row — legend';
+    showAchievement(title, desc);
+  }
+
+  if (visitedSpots.size === 5) {
+    title = '🌏 Explorer'; desc = '5 spots visited — you\'re finding your feet';
+    showAchievement(title, desc);
+  } else if (visitedSpots.size === 15) {
+    title = '🗺️ Sydneypedia'; desc = '15 spots visited — you know this city';
+    showAchievement(title, desc);
+  } else if (visitedSpots.size === 30) {
+    title = '👑 Sydney Master'; desc = 'ALL 30 spots! Absolute legend!';
+    showAchievement(title, desc);
+  }
+
+  if (spot.category === 'beach' && [...visitedSpots].filter(id => SPOTS.find(s=>s.id===id).category==='beach').length === 5) {
+    title = '🏖️ Beach Bum'; desc = '5 beach spots conquered!';
+    showAchievement(title, desc);
+  }
+}
+
+function showAchievement(title, desc) {
+  const p = document.getElementById('ach-popup');
+  document.getElementById('ach-title').textContent = title;
+  document.getElementById('ach-desc').textContent = desc;
+  p.classList.add('show');
+  setTimeout(() => p.classList.remove('show'), 4000);
+}
+
+init();
+</script>
+</body>
+</html>
